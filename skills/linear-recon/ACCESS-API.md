@@ -5,7 +5,9 @@ Linear's GraphQL endpoint. The most complete of the three branches — every ope
 **Endpoint:** `https://api.linear.app/graphql`
 **Auth:** a personal API key goes in the `Authorization` header as-is. An OAuth token goes there as `Bearer <token>`.
 
-Read the key from the environment. It is never written into the audit doc, a Linear comment, or the config file.
+Read the key from the environment. It is never written into the audit doc, a Linear comment, or the config file — the config records the **variable's name**, so a later run picks the same one.
+
+That name matters more than it looks. A key is scoped to one workspace, and an environment that has accumulated several will happily authenticate with the wrong one: `viewer` returns a real user, and the team query returns an empty list. That is not "team not found", it is "wrong workspace", and the two are worth distinguishing out loud at step 1 rather than re-asking the access question. When the configured team comes back empty, try the other credentials in the environment before concluding anything.
 
 ## Identifiers
 

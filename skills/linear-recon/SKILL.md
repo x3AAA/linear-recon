@@ -36,13 +36,15 @@ Absent: detect what this environment already offers before asking — Linear MCP
 
 > How should this run reach Linear — **MCP**, **CLI**, or **GraphQL API**? (detected: …)
 
-Read the matching access doc and prove the choice with one live read: fetch the team and its issue count. A method that cannot complete that read is reported and the question is asked again, so a run fails in seconds rather than after a full codebase sweep.
+Read the matching access doc and prove the choice with one live read: fetch **the configured team** and its issue count. A credential that authenticates but returns no such team has failed this read — an environment often holds several Linear credentials, and the wrong one authenticates happily against a workspace where the team does not exist. A method that cannot complete that read is reported and the question is asked again, so a run fails in seconds rather than after a full codebase sweep.
 
-With access proven, query the teams the credential can see, propose team + project filter + state mapping, confirm, then write the config file. Arguments passed to the skill override the file for this run and are not written back.
+With access proven, query the teams the credential can see, propose team + project filter + state mapping, confirm, then write the config file — recording the **name** of the credential that worked, never its value. Arguments passed to the skill override the file for this run and are not written back.
+
+Where the repo's behaviour lives in a datastore the run can also read — a hosted database, a deploy platform, a job scheduler — establish that read here too and record it in the config. Step 5's evidence bar asks whether a migration is *applied* and whether a job is *scheduled*, and neither question can be answered from the repository alone.
 
 Then read `docs/audits/` for the most recent audit doc — its verdict table is this run's **baseline**, so unchanged issues are re-verified against a known prior rather than from nothing.
 
-**Done when:** the config file names an access method, a team, a project filter, a state mapping covering all six verdicts, and an exclusion list — and the live read returned a team with an issue count.
+**Done when:** the config file names an access method, a credential by name, a team, a project filter, a state mapping covering all six verdicts, and an exclusion list — and the live read returned **the configured team** with an issue count.
 
 ## 2. Map the codebase
 
@@ -57,9 +59,9 @@ Record each finding with its immutable anchor — commit SHA plus symbol, route,
 
 ## 3. Pull the tracker
 
-Fetch every issue and sub-issue in the configured team and project: identifier, title, description, state, parent, labels, assignee, and last-updated date. Include completed and cancelled issues — a false `Done` is invisible to a query that skips them.
+Fetch every issue and sub-issue in the configured team and project: identifier, title, description, state, parent, children, labels, assignee, and last-updated date. Include completed and cancelled issues — a false `Done` is invisible to a query that skips them.
 
-**Done when:** the pulled count matches Linear's own count for the same filter.
+**Done when:** the pulled count, **less the archived issues among them**, matches Linear's own count for the same filter. Linear's team issue count excludes archived issues while this pull deliberately includes them, so the two numbers are equal only after that subtraction — and a run that compares them raw will conclude it over-pulled every time.
 
 ## 4. Match
 
@@ -75,13 +77,15 @@ Every candidate verdict faces an independent refuter whose task is to **destroy*
 
 Give each refutation its own context. Where the harness dispatches subagents or parallel tasks, use them — a run of 200 issues is otherwise one long context in which the last refuter has read every earlier verdict and started agreeing with them. Where it cannot, refute in sequential batches and record each result to disk as it lands, so an interrupted run resumes from the last recorded verdict rather than restarting.
 
+One refuter per issue is the shape the contract describes, and on a team of a few dozen it is also what to do. Past roughly a hundred it stops being dispatchable, and the honest compromise is a few candidates per refuter context — **at most three where the action is destructive, at most six where it is not** — grouped so a single context never mixes candidate types. Contamination comes from a refuter reading two hundred verdicts, not from it reading three. Whatever the batch size, record it in the audit doc; a reader cannot judge a refutation rate without knowing how the refuters were fed.
+
 A candidate that survives becomes the verdict; one that falls is downgraded to what the refuter proved instead.
 
-**Done when:** every candidate verdict has a refuter verdict recorded beside it, and every surviving verdict cites the anchor the refuter checked.
+**Done when:** every candidate verdict has a refuter verdict recorded beside it, and every surviving verdict cites the anchor the refuter checked. Check this by reading the recorded results back, not by reading the refuters' own reports of what they did — an agent that says "done, refuted 0" and wrote nothing looks identical to one that refuted nothing.
 
 ## 6. Reverse sweep
 
-Take the inventory entries that bound to no issue. Read `docs/audits/archived/` first — a concept recorded there was already judged dead by a previous run, so it is reported as a known archive rather than proposed again.
+Take the inventory entries that bound to no issue. This runs **once, against the whole issue set** — never inside whichever pass did the matching. A matcher that saw twenty issues calls unclaimed everything the other two hundred and ninety claim, and most of what it reports is noise. Read `docs/audits/archived/` first — a concept recorded there was already judged dead by a previous run, so it is reported as a known archive rather than proposed again.
 
 What remains becomes proposed issues, written to be durable: behavioural description, acceptance criteria, and interface or route names. Anchors belong in the evidence comment, where a stale path costs nothing.
 
@@ -97,7 +101,9 @@ Apply the hierarchy after verdicts land, never before. A parent closes only when
 
 Present one table: issue, current state, verdict, evidence anchor, proposed action. Group by action so the destructive rows read together. State the count of each action above the table, and the token cost already spent.
 
-The maintainer approves the batch or vetoes rows. Archive counts above the threshold in the config force a row-by-row confirmation instead of a batch approval.
+The maintainer approves the batch or vetoes rows. Archive counts above the threshold in the config force a row-by-row confirmation instead of a batch approval — which on a first run is routine rather than exceptional, because a backlog that has never been audited holds years of dead concepts. Row-by-row over thirty rows is a real ask, so group them by concept first: fourteen modules of one cancelled epic are one decision, not fourteen.
+
+Say plainly which rows are worth vetoing. A gate that presents an obviously wrong row without comment spends the maintainer's trust on finding it for you.
 
 **Done when:** every row is approved or vetoed, with no row left undecided.
 

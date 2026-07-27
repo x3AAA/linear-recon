@@ -54,6 +54,22 @@ Some of the issue's described behaviour exists and some does not. A parent whose
 
 **Action:** keep open, comment with the split, and propose the remainder as a sub-issue when the missing half is independently deliverable.
 
+`PARTIAL` describes an issue that is **open**. On an issue already in a completed state the same evidence is `DONE-FALSE` — see *State and verdict* below.
+
+## State and verdict
+
+Three verdicts describe an issue nobody has closed: `OPEN-VALID`, `OPEN-ORPHAN`, `PARTIAL`. Reaching one of them on an issue that sits in a **completed** state is not a contradiction to be argued about — `DONE-FALSE` is defined as *marked complete, and the code it describes is absent or partial*, which is exactly that. The verdict is `DONE-FALSE`, and the comment says which of the three the evidence actually showed.
+
+The tell is the action. "Keep open" and "no change" are not things that can be done to a closed issue. A verdict whose action cannot be executed against the issue's current state is the wrong verdict.
+
+Left unstated, this splits a run down the middle: some refuters apply the precedence rule, some report `PARTIAL` on a closed issue and leave the gate with a row that has no action.
+
+## Issues that describe no code
+
+Some issues can never carry an anchor because they were never code: a spike whose deliverable is a decision, an external gate waiting on somebody outside the team, a workspace-configuration chore, the onboarding issues Linear seeds every new team with. Every rule above pushes them toward `DONE-FALSE`, because the search for their surface always comes back empty.
+
+Name them in the config — by label, by project, or by identifier — and they leave the run before step 4. What is left is a judgement for the maintainer, and the audit doc says how many were excluded and why. An audit that reopens *Get familiar with Linear* has found nothing; it has only proved that the issue contains no code, which was never in question.
+
 ## Rollup
 
 Applied after every child holds a surviving verdict, never before.
