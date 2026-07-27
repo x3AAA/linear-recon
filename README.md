@@ -88,9 +88,9 @@ First run in a repo writes `docs/agents/linear-recon.md` (access method, team, p
 - `docs/audits/archived/<concept>.md` — one file per archived concept, so the next run doesn't propose the same dead work again.
 - A comment on every touched issue, opening with a line stating it was AI-generated during an audit.
 
-## Status
+## Before your first run on a workspace
 
-Written, not yet run end-to-end against a live workspace. The structure is complete and the reference docs are honest about where each access branch has gaps — the MCP branch may have no archive operation, and the CLI branch depends entirely on the wrapper you point it at. Treat the first run on any workspace as a dry run: read the step-8 table carefully before approving.
+The step-8 table is the whole safety model — read it before approving, because everything after it writes to Linear. Two access branches have known limits worth knowing up front: the MCP branch may expose no archive operation, and the CLI branch is only as good as the wrapper you point it at. Both are documented in their access docs, and both surface at step 1 rather than mid-run.
 
 Issues and PRs welcome, particularly from anyone who runs it on a large team and finds where the matching gets it wrong.
 
