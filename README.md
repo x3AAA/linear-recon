@@ -27,11 +27,11 @@ Six verdicts, one per issue:
 2. **Map the codebase** — a surface sweep (high recall) and a git-history sweep (high precision), deduped
 3. **Pull the tracker** — including completed, cancelled, and archived issues
 4. **Match** — explicit identifiers first, domain-vocabulary matching second
-5. **Refute** — every candidate verdict faces an independent refuter tasked to destroy it; doubt resolves to "not done"
+5. **Refute** — the mechanical checks resolve in one pass, then every remaining candidate faces an independent refuter tasked to destroy it; doubt resolves to "not done"
 6. **Reverse sweep** — unticketed surfaces become proposals, checked against previously archived concepts
 7. **Roll up** — a parent closes only when every child does
-8. **Gate** — one table, one approval, row-level veto
-9. **Apply** — every write carries an evidence comment with a commit SHA
+8. **Gate** — what the codebase *is*, then one table, one approval, row-level veto
+9. **Apply** — re-pull and diff first, then write; every write carries an evidence comment with a commit SHA
 10. **Read back** — re-query every write and confirm it landed, then commit the audit doc
 
 Evidence is anchored to a **commit SHA plus a name** — never a file path or a line number, because a verdict you can't re-check in three weeks isn't evidence.
@@ -43,6 +43,8 @@ Evidence is anchored to a **commit SHA plus a name** — never a file path or a 
 ```bash
 npx skills@latest add x3AAA/linear-recon
 ```
+
+Run it from a directory you own. The installer creates a working directory beside the current one, so a shell sitting somewhere privileged — a Windows system directory, `/`, anywhere root-owned — fails with a permission error before it reaches your skills folder. `cd` somewhere ordinary first, or install by hand.
 
 **By hand** — copy the skill folder into whichever directory your harness reads:
 
@@ -91,6 +93,13 @@ First run in a repo writes `docs/agents/linear-recon.md` (access method, team, p
 ## Before your first run on a workspace
 
 The step-8 table is the whole safety model — read it before approving, because everything after it writes to Linear. Two access branches have known limits worth knowing up front: the MCP branch may expose no archive operation, and the CLI branch is only as good as the wrapper you point it at. Both are documented in their access docs, and both surface at step 1 rather than mid-run.
+
+A first run against a backlog nobody has audited is the expensive one, and it is worth deciding two things before starting rather than halfway through:
+
+- **Which mode.** `reconcile` moves each issue to the state its verdict earned. `fresh-start` buries the history wholesale, leaves the forward backlog alone, and re-expresses the real remainder as new issues instead of reopening old ones — which is usually right when the old descriptions were backfilled and no longer describe the code.
+- **A refutation budget.** Refutation is most of the cost and it scales with the backlog, not with anything you chose. Set a ceiling in the config; the gate reports the spend against it.
+
+Expect the completed layer to be mostly true. The interesting number a first run produces is not how many issues were wrong but what share of "done" survived an adversarial check — and on a real codebase that share is high. An audit that reports only the drift has told you half the story.
 
 Issues and PRs welcome, particularly from anyone who runs it on a large team and finds where the matching gets it wrong.
 

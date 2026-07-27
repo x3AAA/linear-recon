@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "description": "Audit a repository against its Linear workspace and close the drift — six evidence-backed verdicts, adversarial verification, one approval gate.",
   "author": {
-    "name": "x3AAA"
+    "name": "x3AAA",
+    "url": "https://github.com/x3AAA"
   },
   "repository": "https://github.com/x3AAA/linear-recon",
   "license": "MIT",

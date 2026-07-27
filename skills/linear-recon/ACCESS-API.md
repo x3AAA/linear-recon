@@ -74,6 +74,14 @@ The returned `state { name }` is the read-back for step 10.
 mutation { issueArchive(id: "<uuid>") { success } }
 ```
 
+### Archived issues are half-writable
+
+An archived issue **accepts `issueUpdate`** — its state can still be corrected, and the mutation returns the new state with `archivedAt` unchanged. It **rejects `commentCreate`**, which fails with `Entity not found: Issue`. The same UUID, the same request shape, two different answers.
+
+This is not a permissions problem and no error message hints at the cause, so it reads as a bad identifier and sends a run looking for a bug in its own UUID binding. Establish it once, early: probe both mutations against a single archived issue before planning a write pass, because the answer decides where the evidence for archived rows can go.
+
+It also breaks step 9's ordering. Comments-before-archives assumes the comment lands while the issue is still reachable; a row that was *already* archived when the run began has no such window, and its evidence has to go in the audit doc instead. On a first run against a long-lived workspace that is not an edge case — Linear auto-archives completed issues, so most of what a `DONE-FALSE` sweep finds may already be out of reach.
+
 **Create, with a parent:**
 
 ```graphql

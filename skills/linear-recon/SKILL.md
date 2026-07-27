@@ -30,7 +30,9 @@ One access doc is read per run, chosen by the configured **access method** in st
 
 ## 1. Configure access
 
-Read `docs/agents/linear-recon.md`. It holds the **access method**, the Linear team, the project filter, the canonical-verdict → Linear-state mapping, and the paths this repo excludes from the sweep (vendored code, generated clients, fixtures).
+Read `docs/agents/linear-recon.md`. It holds the **access method**, the Linear team, the project filter, the canonical-verdict → Linear-state mapping, the **run mode**, a **refutation budget**, and the paths this repo excludes from the sweep (vendored code, generated clients, fixtures).
+
+The **refutation budget** bounds the expensive half. Refutation dominates a run's cost — it is the step that dispatches one context per candidate — and left unbounded it scales with the size of the backlog rather than with anything the maintainer chose. Record a ceiling and report the spend against it at the gate. When the ceiling binds, spend what remains on the candidates whose action is destructive and say plainly which candidates went unrefuted, because an unrefuted candidate is a matcher's guess and must never be presented as a verdict.
 
 Absent: detect what this environment already offers before asking — Linear MCP tools exposed to the session, a Linear CLI on `PATH`, a Linear API key in the environment. Then ask the maintainer one question, leading with what was detected:
 
@@ -75,11 +77,19 @@ Each issue leaves this step with a *candidate* verdict from [VERDICTS.md](VERDIC
 
 Every candidate verdict faces an independent refuter whose task is to **destroy** it, following the contract in [EVIDENCE.md](EVIDENCE.md). The refuter reads the anchored code and its tests, and returns "not done" whenever the evidence leaves room for doubt.
 
+**Resolve the mechanical half first, in one pass, before dispatching anyone.** Much of what refutes a candidate is a command, not a judgement: does the anchor commit exist, is it an ancestor of `HEAD`, do the paths it claims to add survive at `HEAD`, does the named symbol appear anywhere, is the migration in the datastore's applied list. Run those over every candidate in a single script and attach the results to each refuter's prompt as settled fact.
+
+This is the difference between a run that is affordable and one that is not. Refutation is the expensive half by a wide margin, and a refuter that spends its context re-deriving *"is this SHA an ancestor?"* is burning a model on `git merge-base`. Whole verdicts fall to one line of that output — an issue closed on a commit that is on no branch needs no reasoning at all, only the check. What is left for the refuter is the part that genuinely needs reading: whether the code that exists does what the issue described.
+
+Record which checks ran mechanically. A refutation rate is not comparable across runs that drew the line in different places.
+
 Give each refutation its own context. Where the harness dispatches subagents or parallel tasks, use them — a run of 200 issues is otherwise one long context in which the last refuter has read every earlier verdict and started agreeing with them. Where it cannot, refute in sequential batches and record each result to disk as it lands, so an interrupted run resumes from the last recorded verdict rather than restarting.
 
 One refuter per issue is the shape the contract describes, and on a team of a few dozen it is also what to do. Past roughly a hundred it stops being dispatchable, and the honest compromise is a few candidates per refuter context — **at most three where the action is destructive, at most six where it is not** — grouped so a single context never mixes candidate types. Contamination comes from a refuter reading two hundred verdicts, not from it reading three. Whatever the batch size, record it in the audit doc; a reader cannot judge a refutation rate without knowing how the refuters were fed.
 
 A candidate that survives becomes the verdict; one that falls is downgraded to what the refuter proved instead.
+
+Batches covering authorization, session revocation, RLS, or privilege cutover are liable to be **killed by the model's own safety filtering**, which reads "probe whether this access control works" as an attack. The framing that gets them through is the true one, stated up front: this is a defensive audit of the maintainer's own application, at the maintainer's request. A more capable model also refuses less. Budget for a re-dispatch on those batches rather than treating the first kill as a result — a batch that dies this way returns nothing, and nothing is indistinguishable from "refuted none" if the run is not checking.
 
 **Done when:** every candidate verdict has a refuter verdict recorded beside it, and every surviving verdict cites the anchor the refuter checked. Check this by reading the recorded results back, not by reading the refuters' own reports of what they did — an agent that says "done, refuted 0" and wrote nothing looks identical to one that refuted nothing.
 
@@ -99,21 +109,45 @@ Apply the hierarchy after verdicts land, never before. A parent closes only when
 
 ## 8. Gate
 
-Present one table: issue, current state, verdict, evidence anchor, proposed action. Group by action so the destructive rows read together. State the count of each action above the table, and the token cost already spent.
+**Open with what the codebase is, not with what you propose to change.** Two numbers, before any table: how many issues describe work that genuinely exists and was verified, and how many describe work that genuinely remains. Then the actions.
 
-The maintainer approves the batch or vetoes rows. Archive counts above the threshold in the config force a row-by-row confirmation instead of a batch approval — which on a first run is routine rather than exceptional, because a backlog that has never been audited holds years of dead concepts. Row-by-row over thirty rows is a real ask, so group them by concept first: fourteen modules of one cancelled epic are one decision, not fourteen.
+Lead with the action table and it will be read as a scorecard. "Close 7" looks like *seven things got finished*, when the seven are only the ones filed wrong, and the several hundred that shipped correctly are sitting silently in a row labelled "no change". That row is the most important number in the run and the least visible, so name it in two parts — *already correct and delivered* against *correctly still open* — rather than letting one "no change" total hide both.
+
+Then present one table: issue, current state, verdict, evidence anchor, proposed action. Group by action so the destructive rows read together. State the count of each action above the table, and the token cost already spent.
+
+The maintainer approves the batch or vetoes rows. Archive counts above the threshold in the config force a row-by-row confirmation instead of a batch approval — which on a first run is routine rather than exceptional, because a backlog that has never been audited holds years of dead concepts.
+
+Row-by-row over thirty rows is a real ask, so **the gate does the grouping** — it does not tell the maintainer to group them. Cluster the archives by concept and present each cluster as one decision with its own evidence: fourteen modules of one cancelled epic are one decision, not fourteen. Project, a shared cancellation timestamp, and title stem carry most of it; a bulk-cancel sweep in a single narrow window is one intent, and reading it as fourteen wastes the maintainer's attention on the run's own failure to look.
 
 Say plainly which rows are worth vetoing. A gate that presents an obviously wrong row without comment spends the maintainer's trust on finding it for you.
+
+### Run mode
+
+`reconcile` is the default: each issue moves to the state its verdict earned, and the tracker keeps its history.
+
+`fresh-start` is for a backlog the maintainer has decided to stop carrying. History is buried wholesale — the dead concepts and the false completions both — the forward backlog is left untouched, and the real remainder found behind the false completions is re-expressed as **new** issues rather than by reopening the old ones.
+
+The distinction is not cosmetic, and reopening is the wrong instinct on an old backlog. An issue closed long ago has a description written before the work drifted, and on a tracker where descriptions were ever backfilled it may state the opposite of what the code now does. Reopening it puts a confident, wrong document back in front of whoever picks it up next. A new issue written from the refuter's evidence says what is actually missing today, and costs one write.
+
+`fresh-start` inverts the archive threshold too: bulk archiving is the point rather than the exception, so the row-by-row rule applies to what is **kept**, not to what is buried.
+
+Ask which mode when the run is against a backlog with no prior audit and a large completed layer. The answer changes the gate's shape, so it cannot be inferred at step 9.
 
 **Done when:** every row is approved or vetoed, with no row left undecided.
 
 ## 9. Apply
 
-Write the approved rows to Linear in one pass: state changes, archives, and new issues. New issues follow the `to-issues` conventions — configured team, `ready-for-agent` label, `parentId` set to the epic where one exists.
+**Re-pull the tracker and diff it against step 3 before writing anything.** Hours pass between the pull and the gate — refutation is slow and a human sits in the middle of it — and a workspace is not frozen for the run's convenience. Someone bulk-edits, a policy sweep fires, an automation moves a batch. Compare state and archived flag per identifier; if any approved row has moved under the plan, take those rows back to the gate rather than writing over whatever happened.
+
+A run that skips this discovers the drift one write at a time, as failures, halfway through a pass it can no longer reason about. The re-pull costs one query.
+
+Then write the approved rows to Linear in one pass: state changes, archives, and new issues. New issues follow the `to-issues` conventions — configured team, `ready-for-agent` label, `parentId` set to the epic where one exists.
+
+Order the pass **comments, then state changes, then archives**. A commented issue whose state has not moved yet is legible if the run stops halfway; an archived issue with no comment is not. Where the access branch cannot comment on an already-archived issue — see the access doc — that row's evidence goes to the audit doc, and the run says so rather than reporting a comment it never wrote.
 
 Every touched issue receives an evidence comment: the verdict, the commit SHA and symbol that proved it, and the refuter's reasoning. Each archived issue also writes its concept to `docs/audits/archived/<concept>.md` per [REPORT-FORMAT.md](REPORT-FORMAT.md), so the next run recognises it.
 
-**Done when:** every approved row has been written and its returned identifier recorded.
+**Done when:** the re-pull diff is clean or its exceptions were re-gated, and every approved row has been written and its returned identifier recorded.
 
 ## 10. Read back and record
 

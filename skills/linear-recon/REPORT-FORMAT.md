@@ -79,6 +79,9 @@ Written at `docs/audits/YYYY-MM-DD-linear-recon.md` and committed. The next run 
 | Partial | 6 |
 | **Unresolved** | **4** |
 
+Of the 166 issues in a completed state, **163 held up under a refuter and 3 did not**.
+Genuine delivered work at 7882a46: **167 issues**.
+
 ## Verdicts
 
 | Issue | Was | Verdict | Anchor | Action |
@@ -100,3 +103,5 @@ What blocks 100% correlation, and what would settle each item. An audit that cla
 ```
 
 The unresolved section is the honest one. Four items named beats a clean table that quietly dropped them.
+
+The two lines under the correlation table are not decoration. Everything else in this document is drift — what was wrong and what changed — and a reader who sees only that comes away believing the codebase is the sum of its defects. State how much of the tracker turned out to be true before enumerating what did not, or the audit reads as a verdict on the work rather than on the bookkeeping.
