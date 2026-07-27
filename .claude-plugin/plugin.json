@@ -1,0 +1,17 @@
+{
+  "name": "linear-recon",
+  "version": "0.1.0",
+  "description": "Audit a repository against its Linear workspace and close the drift — six evidence-backed verdicts, adversarial verification, one approval gate.",
+  "author": {
+    "name": "x3AAA"
+  },
+  "repository": "https://github.com/x3AAA/linear-recon",
+  "license": "MIT",
+  "keywords": [
+    "linear",
+    "audit",
+    "project-management",
+    "reconciliation",
+    "issue-tracker"
+  ]
+}

@@ -36,11 +36,42 @@ Evidence is anchored to a **commit SHA plus a name** — never a file path or a 
 
 ## Install
 
+With the [skills installer](https://skills.sh):
+
 ```bash
-git clone https://github.com/x3AAA/linear-recon ~/.claude/skills/linear-recon
+npx skills@latest add x3AAA/linear-recon
 ```
 
-Then run `/linear-recon` in a repo. The skill is user-invoked by design — it has no model-facing description, so it costs nothing in context until you type its name.
+As a Claude Code plugin:
+
+```
+/plugin marketplace add x3AAA/linear-recon
+/plugin install linear-recon@x3aaa
+```
+
+Or by hand — copy the skill folder, not the repo:
+
+```bash
+git clone https://github.com/x3AAA/linear-recon /tmp/linear-recon
+cp -r /tmp/linear-recon/skills/linear-recon ~/.claude/skills/
+```
+
+Then run `/linear-recon` in a repo. The skill is user-invoked by design — `disable-model-invocation: true` strips its model-facing description, so it costs nothing in context until you type its name.
+
+## Layout
+
+```
+skills/linear-recon/
+├── SKILL.md           steps 1-10
+├── VERDICTS.md        the six verdicts, rollup, precedence
+├── EVIDENCE.md        anchors, per-surface proof bar, refuter contract
+├── REPORT-FORMAT.md   comment, archived-concept, audit-doc templates
+├── ACCESS-MCP.md  ┐
+├── ACCESS-CLI.md  ├── one is read per run, chosen at step 1
+└── ACCESS-API.md  ┘
+```
+
+`SKILL.md` holds only the steps. Everything else sits behind a pointer and loads when a step reaches for it.
 
 First run in a repo writes `docs/agents/linear-recon.md` (access method, team, project filter, verdict→state mapping, excluded paths). Later runs read it.
 

@@ -1,0 +1,21 @@
+{
+  "name": "x3aaa",
+  "owner": {
+    "name": "x3AAA",
+    "url": "https://github.com/x3AAA"
+  },
+  "description": "Skills for auditing and reconciling project state against real code.",
+  "plugins": [
+    {
+      "name": "linear-recon",
+      "source": "./",
+      "description": "Audit a repository against its Linear workspace and close the drift between them.",
+      "category": "project-management",
+      "keywords": [
+        "linear",
+        "audit",
+        "reconciliation"
+      ]
+    }
+  ]
+}
