@@ -1,6 +1,8 @@
 # linear-recon
 
-A [Claude Code](https://claude.com/claude-code) skill that audits a repository against its Linear workspace and closes the **drift** between them.
+An [Agent Skill](https://agentskills.io) that audits a repository against its Linear workspace and closes the **drift** between them.
+
+Plain markdown, no runtime, no dependencies — it works in any harness that reads the `SKILL.md` format: Claude Code, Codex, Cursor, Amp, opencode, and anything else that loads skills from a directory. Nothing in it calls a vendor-specific tool.
 
 You inherit a project. Linear says one thing, the code says another, and nobody can tell you which issues are real. This skill reads both, gives every issue a verdict backed by evidence that survived an adversarial check, and — after one approval gate — leaves a workspace you can plan from.
 
@@ -36,27 +38,32 @@ Evidence is anchored to a **commit SHA plus a name** — never a file path or a 
 
 ## Install
 
-With the [skills installer](https://skills.sh):
+**Any harness** — the [skills installer](https://skills.sh) asks which agents to install to:
 
 ```bash
 npx skills@latest add x3AAA/linear-recon
 ```
 
-As a Claude Code plugin:
+**By hand** — copy the skill folder into whichever directory your harness reads:
+
+```bash
+git clone https://github.com/x3AAA/linear-recon /tmp/linear-recon
+cp -r /tmp/linear-recon/skills/linear-recon ~/.agents/skills/   # Codex and other Agent Skills harnesses
+cp -r /tmp/linear-recon/skills/linear-recon ~/.claude/skills/   # Claude Code
+```
+
+**As a Claude Code plugin**, if you'd rather subscribe than copy:
 
 ```
 /plugin marketplace add x3AAA/linear-recon
 /plugin install linear-recon@x3aaa
 ```
 
-Or by hand — copy the skill folder, not the repo:
+Then invoke it however your harness invokes skills — `/linear-recon` in most, or just ask for it by name.
 
-```bash
-git clone https://github.com/x3AAA/linear-recon /tmp/linear-recon
-cp -r /tmp/linear-recon/skills/linear-recon ~/.claude/skills/
-```
+### A note on invocation
 
-Then run `/linear-recon` in a repo. The skill is user-invoked by design — `disable-model-invocation: true` strips its model-facing description, so it costs nothing in context until you type its name.
+The frontmatter carries `disable-model-invocation: true`. Harnesses that honour it keep the skill user-invoked, so it costs nothing in context until you call it. Harnesses that ignore unknown frontmatter fall back to treating the description as a trigger — which is why the description is written to read equally well as a human summary and a model trigger. Either way the skill behaves the same once it runs.
 
 ## Layout
 
@@ -90,6 +97,8 @@ Issues and PRs welcome, particularly from anyone who runs it on a large team and
 ## Design
 
 The skill's structure follows [Matt Pocock's `writing-great-skills`](https://github.com/mattpocock/skills) — user invocation to avoid context load, progressive disclosure of reference behind pointers, a leading word (*drift*) doing the work of a paragraph, and a checkable, exhaustive completion criterion on every step.
+
+Nothing in the steps names a vendor tool. Step 5 asks for one context per refutation and gives the sequential fallback for harnesses without subagents; step 1 picks between MCP, a CLI, and the GraphQL API, and MCP is an open protocol rather than one vendor's. Portability here is a property of the writing, not of a shim.
 
 ## License
 

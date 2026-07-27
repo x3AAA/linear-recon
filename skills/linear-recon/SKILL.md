@@ -73,7 +73,9 @@ Each issue leaves this step with a *candidate* verdict from [VERDICTS.md](VERDIC
 
 Every candidate verdict faces an independent refuter whose task is to **destroy** it, following the contract in [EVIDENCE.md](EVIDENCE.md). The refuter reads the anchored code and its tests, and returns "not done" whenever the evidence leaves room for doubt.
 
-Dispatch this step as a workflow so each issue is refuted in a clean context and a dead run resumes rather than restarts. A candidate that survives becomes the verdict; one that falls is downgraded to what the refuter proved instead.
+Give each refutation its own context. Where the harness dispatches subagents or parallel tasks, use them — a run of 200 issues is otherwise one long context in which the last refuter has read every earlier verdict and started agreeing with them. Where it cannot, refute in sequential batches and record each result to disk as it lands, so an interrupted run resumes from the last recorded verdict rather than restarting.
+
+A candidate that survives becomes the verdict; one that falls is downgraded to what the refuter proved instead.
 
 **Done when:** every candidate verdict has a refuter verdict recorded beside it, and every surviving verdict cites the anchor the refuter checked.
 
