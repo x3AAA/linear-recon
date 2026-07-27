@@ -1,0 +1,65 @@
+# linear-recon
+
+A [Claude Code](https://claude.com/claude-code) skill that audits a repository against its Linear workspace and closes the **drift** between them.
+
+You inherit a project. Linear says one thing, the code says another, and nobody can tell you which issues are real. This skill reads both, gives every issue a verdict backed by evidence that survived an adversarial check, and — after one approval gate — leaves a workspace you can plan from.
+
+## What it does
+
+Six verdicts, one per issue:
+
+| Verdict | Meaning | Action |
+|---|---|---|
+| `DONE-VERIFIED` | open, code exists and runs | close |
+| `DONE-FALSE` | marked done, code absent or partial | **reopen** |
+| `OPEN-VALID` | no code, still wanted | leave alone |
+| `OPEN-ORPHAN` | no code, nothing argues it's wanted | archive |
+| `CODE-NO-ISSUE` | shipped surface, no ticket | create |
+| `PARTIAL` | half shipped | keep open, split |
+
+`DONE-FALSE` is the one most audits miss. An issue closed on a stand-up rather than on a commit reads identically to a real one, and it poisons every plan built on top of it.
+
+## How it works
+
+1. **Configure access** — MCP, CLI, or GraphQL API, proven with one live read before anything is spent
+2. **Map the codebase** — a surface sweep (high recall) and a git-history sweep (high precision), deduped
+3. **Pull the tracker** — including completed, cancelled, and archived issues
+4. **Match** — explicit identifiers first, domain-vocabulary matching second
+5. **Refute** — every candidate verdict faces an independent refuter tasked to destroy it; doubt resolves to "not done"
+6. **Reverse sweep** — unticketed surfaces become proposals, checked against previously archived concepts
+7. **Roll up** — a parent closes only when every child does
+8. **Gate** — one table, one approval, row-level veto
+9. **Apply** — every write carries an evidence comment with a commit SHA
+10. **Read back** — re-query every write and confirm it landed, then commit the audit doc
+
+Evidence is anchored to a **commit SHA plus a name** — never a file path or a line number, because a verdict you can't re-check in three weeks isn't evidence.
+
+## Install
+
+```bash
+git clone https://github.com/x3AAA/linear-recon ~/.claude/skills/linear-recon
+```
+
+Then run `/linear-recon` in a repo. The skill is user-invoked by design — it has no model-facing description, so it costs nothing in context until you type its name.
+
+First run in a repo writes `docs/agents/linear-recon.md` (access method, team, project filter, verdict→state mapping, excluded paths). Later runs read it.
+
+## What it leaves behind
+
+- `docs/audits/YYYY-MM-DD-linear-recon.md` — verdict table, evidence, actions applied and vetoed, and an honest list of what still blocks 100% correlation. The next run reads it as a baseline.
+- `docs/audits/archived/<concept>.md` — one file per archived concept, so the next run doesn't propose the same dead work again.
+- A comment on every touched issue, opening with a line stating it was AI-generated during an audit.
+
+## Status
+
+Written, not yet run end-to-end against a live workspace. The structure is complete and the reference docs are honest about where each access branch has gaps — the MCP branch may have no archive operation, and the CLI branch depends entirely on the wrapper you point it at. Treat the first run on any workspace as a dry run: read the step-8 table carefully before approving.
+
+Issues and PRs welcome, particularly from anyone who runs it on a large team and finds where the matching gets it wrong.
+
+## Design
+
+The skill's structure follows [Matt Pocock's `writing-great-skills`](https://github.com/mattpocock/skills) — user invocation to avoid context load, progressive disclosure of reference behind pointers, a leading word (*drift*) doing the work of a paragraph, and a checkable, exhaustive completion criterion on every step.
+
+## License
+
+MIT

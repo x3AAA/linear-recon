@@ -1,0 +1,88 @@
+# Access: GraphQL API
+
+Linear's GraphQL endpoint. The most complete of the three branches — every operation this skill needs exists here, including archive.
+
+**Endpoint:** `https://api.linear.app/graphql`
+**Auth:** a personal API key goes in the `Authorization` header as-is. An OAuth token goes there as `Bearer <token>`.
+
+Read the key from the environment. It is never written into the audit doc, a Linear comment, or the config file.
+
+## Identifiers
+
+`ABC-123` is the human identifier. Mutations take the issue's **UUID**. Every query below returns both, so bind them once during the pull in step 3 rather than re-querying per write.
+
+## Operations
+
+**Prove access, and resolve the team** — the live read in step 1:
+
+```graphql
+query { teams(filter: { key: { eq: "ABC" } }) { nodes { id key name issues { pageInfo { hasNextPage } } } } }
+```
+
+**Resolve the state mapping** — run at setup, store the ids in the config:
+
+```graphql
+query { workflowStates(filter: { team: { key: { eq: "ABC" } } }) { nodes { id name type } } }
+```
+
+`type` is one of `backlog`, `unstarted`, `started`, `completed`, `canceled`. Map canonical verdicts against `type`, not against the display name, since names are workspace-local.
+
+**Pull every issue** — paginate to exhaustion:
+
+```graphql
+query Issues($after: String) {
+  issues(
+    first: 100
+    after: $after
+    filter: { team: { key: { eq: "ABC" } } }
+    includeArchived: true
+  ) {
+    nodes {
+      id identifier title description updatedAt
+      state { name type }
+      parent { id identifier }
+      children { nodes { identifier } }
+      labels { nodes { name } }
+      assignee { name }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+```
+
+`includeArchived: true` matters. Completed and cancelled issues are returned by default, but Linear auto-archives old completed issues — and an archived false `Done` is exactly what the `DONE-FALSE` verdict exists to catch.
+
+**Comment:**
+
+```graphql
+mutation { commentCreate(input: { issueId: "<uuid>", body: "<markdown>" }) { success comment { id } } }
+```
+
+**Change state:**
+
+```graphql
+mutation { issueUpdate(id: "<uuid>", input: { stateId: "<uuid>" }) { success issue { identifier state { name } } } }
+```
+
+The returned `state { name }` is the read-back for step 10.
+
+**Archive:**
+
+```graphql
+mutation { issueArchive(id: "<uuid>") { success } }
+```
+
+**Create, with a parent:**
+
+```graphql
+mutation {
+  issueCreate(input: {
+    teamId: "<uuid>", title: "...", description: "<markdown>",
+    parentId: "<uuid>", labelIds: ["<uuid>"]
+  }) { success issue { id identifier } }
+}
+```
+
+## Rate limits
+
+Responses carry rate-limit headers. Read the remaining count as the run proceeds and pace the pull and the write pass against it. A run that trips the limit mid-write leaves the workspace half-changed, which is the one state worse than not starting.
